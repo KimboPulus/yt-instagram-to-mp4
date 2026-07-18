@@ -64,4 +64,32 @@ describe("LocalVideoQueue", () => {
       phase: "failed",
     });
   });
+
+  it("aborts active processing before deleting queue state", async () => {
+    let receivedSignal: AbortSignal | undefined;
+    let notifyStarted: (() => void) | undefined;
+    const started = new Promise<void>((resolve) => {
+      notifyStarted = resolve;
+    });
+    const queue = new LocalVideoQueue(async (job) => {
+      receivedSignal = job.signal;
+      notifyStarted?.();
+      await new Promise<void>((_resolve, reject) => {
+        job.signal?.addEventListener(
+          "abort",
+          () => reject(job.signal?.reason),
+          { once: true },
+        );
+      });
+      throw new Error("unreachable");
+    });
+    const id = "b69e9366-2676-4513-8ec5-1c34cdfccdee";
+
+    await queue.create(id, data);
+    await started;
+    await expect(queue.delete(id)).resolves.toBe(true);
+
+    expect(receivedSignal?.aborted).toBe(true);
+    await expect(queue.get(id)).resolves.toBeUndefined();
+  });
 });

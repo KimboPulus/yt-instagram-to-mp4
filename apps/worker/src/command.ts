@@ -4,6 +4,7 @@ export interface CommandOptions {
   cwd?: string;
   onStderrLine?: (line: string) => void;
   onStdoutLine?: (line: string) => void;
+  signal?: AbortSignal;
 }
 
 export interface CommandResult {
@@ -29,6 +30,7 @@ export class SpawnCommandRunner implements CommandRunner {
       const child = spawn(executable, args, {
         cwd: options.cwd,
         shell: false,
+        signal: options.signal,
         windowsHide: true,
       });
       let stdout = "";

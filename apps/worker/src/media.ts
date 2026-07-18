@@ -37,13 +37,15 @@ export interface MediaProcessor {
     durationSeconds: number,
     logger: JobLogger,
     onProgress: (percent: number) => Promise<void>,
+    signal?: AbortSignal,
   ): Promise<void>;
-  probe(filePath: string): Promise<MediaMetadata>;
+  probe(filePath: string, signal?: AbortSignal): Promise<MediaMetadata>;
   thumbnail(
     inputPath: string,
     outputPath: string,
     durationSeconds: number,
     logger: JobLogger,
+    signal?: AbortSignal,
   ): Promise<void>;
 }
 
@@ -54,16 +56,12 @@ export class FfmpegMediaProcessor implements MediaProcessor {
     private readonly ffprobePath: string,
   ) {}
 
-  async probe(filePath: string): Promise<MediaMetadata> {
-    const result = await this.runner.run(this.ffprobePath, [
-      "-v",
-      "error",
-      "-show_streams",
-      "-show_format",
-      "-of",
-      "json",
-      filePath,
-    ]);
+  async probe(filePath: string, signal?: AbortSignal): Promise<MediaMetadata> {
+    const result = await this.runner.run(
+      this.ffprobePath,
+      ["-v", "error", "-show_streams", "-show_format", "-of", "json", filePath],
+      { signal },
+    );
     const fileStats = await stat(filePath);
     return parseProbeOutput(result.stdout, fileStats.size);
   }
@@ -75,6 +73,7 @@ export class FfmpegMediaProcessor implements MediaProcessor {
     durationSeconds: number,
     logger: JobLogger,
     onProgress: (percent: number) => Promise<void>,
+    signal?: AbortSignal,
   ): Promise<void> {
     let lastProgress = -1;
 
@@ -83,6 +82,7 @@ export class FfmpegMediaProcessor implements MediaProcessor {
         this.ffmpegPath,
         buildConversionArgs(inputPath, outputPath, mode),
         {
+          signal,
           onStderrLine: (line) => {
             void logger.write(`[ffmpeg] ${line}`);
             const seconds = parseFfmpegTime(line);
@@ -117,6 +117,7 @@ export class FfmpegMediaProcessor implements MediaProcessor {
     outputPath: string,
     durationSeconds: number,
     logger: JobLogger,
+    signal?: AbortSignal,
   ): Promise<void> {
     const seekSeconds = Math.max(0, Math.min(5, durationSeconds * 0.1));
     await this.runner.run(
@@ -137,6 +138,7 @@ export class FfmpegMediaProcessor implements MediaProcessor {
         outputPath,
       ],
       {
+        signal,
         onStderrLine: (line) => void logger.write(`[thumbnail] ${line}`),
       },
     );

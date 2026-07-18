@@ -6,7 +6,10 @@ import type { WorkerJob } from "../../worker/dist/processor.js";
 type Processor = (job: WorkerJob) => Promise<VideoJobResult>;
 
 export class LocalVideoQueue implements VideoQueue {
-  private readonly active = new Set<Promise<void>>();
+  private readonly active = new Map<
+    string,
+    { controller: AbortController; task: Promise<void> }
+  >();
   private readonly jobs = new Map<string, QueueJobSnapshot>();
 
   constructor(private readonly processor: Processor) {}
@@ -19,12 +22,22 @@ export class LocalVideoQueue implements VideoQueue {
       progress: 0,
     });
 
-    const task = this.process(jobId, data);
-    this.active.add(task);
-    void task.finally(() => this.active.delete(task));
+    const controller = new AbortController();
+    const task = this.process(jobId, data, controller.signal);
+    this.active.set(jobId, { controller, task });
+    void task.finally(() => {
+      if (this.active.get(jobId)?.task === task) {
+        this.active.delete(jobId);
+      }
+    });
   }
 
   async delete(jobId: string): Promise<boolean> {
+    const active = this.active.get(jobId);
+    if (active) {
+      active.controller.abort(new Error("Job deleted by user"));
+      await active.task;
+    }
     return this.jobs.delete(jobId);
   }
 
@@ -37,10 +50,18 @@ export class LocalVideoQueue implements VideoQueue {
   }
 
   async close(): Promise<void> {
-    await Promise.allSettled(this.active);
+    const active = [...this.active.values()];
+    for (const job of active) {
+      job.controller.abort(new Error("Local queue is shutting down"));
+    }
+    await Promise.allSettled(active.map((job) => job.task));
   }
 
-  private async process(jobId: string, data: VideoJobData): Promise<void> {
+  private async process(
+    jobId: string,
+    data: VideoJobData,
+    signal: AbortSignal,
+  ): Promise<void> {
     let discarded = false;
     const job: WorkerJob = {
       data,
@@ -48,6 +69,7 @@ export class LocalVideoQueue implements VideoQueue {
         discarded = true;
       },
       id: jobId,
+      signal,
       updateProgress: async ({ phase, percent }) => {
         const current = this.jobs.get(jobId);
         if (current) {
