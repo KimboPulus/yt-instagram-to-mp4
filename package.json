@@ -21,7 +21,7 @@
     "package:desktop": "npm run build:desktop && node scripts/fetch-release-tools.mjs && electron-builder",
     "package:linux": "npm run build:desktop && node scripts/fetch-release-tools.mjs && electron-builder --linux AppImage deb rpm",
     "package:win": "npm run build:desktop && node scripts/fetch-release-tools.mjs && electron-builder --win portable",
-    "test": "npm run test --workspaces --if-present",
+    "test": "npm run build -w @clipforge/shared && npm run test --workspaces --if-present",
     "typecheck": "npm run build -w @clipforge/shared && npm run build -w @clipforge/api && npm run build -w @clipforge/worker && npm run typecheck --workspaces --if-present"
   },
   "engines": {

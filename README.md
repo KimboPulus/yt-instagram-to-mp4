@@ -20,6 +20,9 @@ automation.
 - `packages/shared` - shared schemas, job types and URL normalization
 - `data` - job-specific downloads, outputs, temporary files and logs
 
+See [architecture decisions](docs/architecture-decisions.md) for queue, URL,
+filesystem, and external-tool tradeoffs.
+
 ## Desktop release
 
 Desktop releases include Node.js, FFmpeg, FFprobe and yt-dlp. Docker and Redis
