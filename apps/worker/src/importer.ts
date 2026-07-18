@@ -10,6 +10,7 @@ export interface MediaImporter {
     canonicalUrl: string,
     downloadDirectory: string,
     logger: JobLogger,
+    signal?: AbortSignal,
   ): Promise<string>;
 }
 
@@ -24,6 +25,7 @@ export class YtDlpImporter implements MediaImporter {
     canonicalUrl: string,
     downloadDirectory: string,
     logger: JobLogger,
+    signal?: AbortSignal,
   ): Promise<string> {
     const outputTemplate = path.join(downloadDirectory, "%(id)s.%(ext)s");
     const args = buildImporterArgs(
@@ -37,6 +39,7 @@ export class YtDlpImporter implements MediaImporter {
       await logger.write("Starting local media import.");
       await this.runner.run(this.executable, args, {
         cwd: downloadDirectory,
+        signal,
         onStderrLine: (line) => void logger.write(`[yt-dlp] ${line}`),
         onStdoutLine: (line) => {
           if (line.trim()) {

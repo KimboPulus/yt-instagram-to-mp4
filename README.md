@@ -38,6 +38,8 @@ a publisher warning. Download them only from this repository's Releases page.
 Packaged output is stored in the operating system's application-data directory.
 The desktop build uses an in-process queue with one conversion at a time. Redis
 and BullMQ remain part of the development/server architecture below.
+Deleting an active desktop job aborts its yt-dlp/FFmpeg process before removing
+job files, preventing deleted work from recreating output in the background.
 
 ## Requirements
 

@@ -23,6 +23,7 @@ export interface WorkerJob {
   data: VideoJobData;
   discard(): void;
   id?: string;
+  signal?: AbortSignal;
   updateProgress(progress: { phase: JobPhase; percent: number }): Promise<void>;
 }
 
@@ -61,10 +62,14 @@ export function createVideoProcessor(dependencies: ProcessorDependencies) {
         job.data.canonicalUrl,
         folders.downloads,
         logger,
+        job.signal,
       );
 
       await setPhase(job, logger, "probing", 40);
-      const sourceMetadata = await dependencies.media.probe(importedPath);
+      const sourceMetadata = await dependencies.media.probe(
+        importedPath,
+        job.signal,
+      );
       enforceLimits(sourceMetadata, dependencies.config);
 
       await setPhase(job, logger, "converting", 50);
@@ -83,6 +88,7 @@ export function createVideoProcessor(dependencies: ProcessorDependencies) {
             percent: Math.min(90, totalProgress),
           });
         },
+        job.signal,
       );
 
       await setPhase(job, logger, "thumbnailing", 92);
@@ -92,10 +98,14 @@ export function createVideoProcessor(dependencies: ProcessorDependencies) {
         path.join(folders.outputs, thumbnailFileName),
         sourceMetadata.durationSeconds,
         logger,
+        job.signal,
       );
 
       await setPhase(job, logger, "finalizing", 97);
-      const outputMetadata = await dependencies.media.probe(outputFilePath);
+      const outputMetadata = await dependencies.media.probe(
+        outputFilePath,
+        job.signal,
+      );
       await removeTemporaryFolder(folders.temp);
       await setPhase(job, logger, "completed", 100);
 
